@@ -1,0 +1,30 @@
+# Response Diff
+
+Detect changes in the structure of two JSON responses before a client release. A numeric ID becoming a string can break a consumer even when the value looks identical.
+
+## Reproduce a type change
+
+Run from the repository root with Node.js 22+ and a Bash shell. No package installation is required.
+
+```bash
+node --test contract.test.cjs
+echo '{"id":7}' > old.json
+echo '{"id":"7"}' > new.json
+node engine.js old.json new.json
+```
+
+The example intentionally exits with **1**. The report flags one risk at `/id` because the observed type changed from number to string. Replace the second sample with `{"id":8}` for a clean comparison.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | No risks. Inspect additions and review items separately. |
+| 1 | At least one field disappeared or its observed types changed. |
+| 2 | Input could not be read or parsed, or nesting exceeded 100 levels. |
+
+## Design and limits
+
+[The engine](engine.js) groups observations by path across array items. It tracks the number of parent objects so a field present in only some items can be flagged for review. Removing a whole object produces one parent finding.
+
+This is a comparison of samples. It cannot infer whether an API guarantees a field, detect changes to business rules or validate a formal schema. Both files are loaded in memory. Reports contain field paths and types, so review them before sharing.
+
+[Read the regression tests](contract.test.cjs)
