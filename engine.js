@@ -53,12 +53,15 @@ if (typeof module !== 'undefined') {
   if (require.main === module) {
     try {
       const read = file => JSON.parse(require('node:fs').readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-      if (process.argv.length !== 4) throw Error('Expected two files');
-      const result = compare(read(process.argv[2]), read(process.argv[3]));
+      const args = process.argv.slice(2);
+      const strict = args[0] === '--fail-on-review';
+      if (strict) args.shift();
+      if (args.length !== 2) throw Error('Expected two files');
+      const result = compare(read(args[0]), read(args[1]));
       console.log(JSON.stringify(result, null, 2));
-      process.exitCode = result.risks ? 1 : 0;
+      process.exitCode = (result.risks || (strict && result.changes.some(c => c.risk === 'review'))) ? 1 : 0;
     } catch {
-      console.error('Provide two valid JSON files with depth <= 100: node engine.js old.json new.json');
+      console.error('Provide two valid JSON files with depth <= 100: node engine.js [--fail-on-review] old.json new.json');
       process.exitCode = 2;
     }
   }
