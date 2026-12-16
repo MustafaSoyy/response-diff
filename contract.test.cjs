@@ -32,3 +32,19 @@ test('read BOM-prefixed JSON through the CLI', () => {
     assert.deepEqual(JSON.parse(output).changes, [])
   } finally { fs.rmSync(dir, {recursive:true, force:true}) }
 })
+
+test('strict CI flags partial fields but permits additions', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'review-'))
+  try {
+    const paths = ['a','b'].map(name=>path.join(dir,name))
+    fs.writeFileSync(paths[0],'[{"id":1}]')
+    fs.writeFileSync(paths[1],'[{"id":2},{}]')
+    const run = (...flags)=>require('node:child_process').spawnSync(process.execPath,
+      [require.resolve('./engine.js'),...flags,...paths])
+    assert.equal(run().status,0)
+    assert.equal(run('--fail-on-review').status,1)
+    fs.writeFileSync(paths[1],'[{"id":2,"new":true}]')
+    assert.equal(run('--fail-on-review').status,0)
+  } finally { fs.rmSync(dir,{recursive:true,force:true}) }
+})
