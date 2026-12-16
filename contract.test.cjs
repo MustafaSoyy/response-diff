@@ -19,3 +19,16 @@ test('optional fields in arrays need review', () => {
 test('adding a field is informational', () => {
   assert.equal(compare({}, {id: 1}).changes[0].risk, 'added')
 })
+
+test('read BOM-prefixed JSON through the CLI', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'diff-'))
+  try {
+    const file = path.join(dir, 'input.json')
+    fs.writeFileSync(file, '\ufeff{"ok":true}')
+    const output = require('node:child_process').execFileSync(process.execPath,
+      [require.resolve('./engine.js'), file, file])
+    assert.deepEqual(JSON.parse(output).changes, [])
+  } finally { fs.rmSync(dir, {recursive:true, force:true}) }
+})
