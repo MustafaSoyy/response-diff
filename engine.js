@@ -52,7 +52,8 @@ if (typeof module !== 'undefined') {
   module.exports = {compare};
   if (require.main === module) {
     try {
-      const read = file => JSON.parse(require('node:fs').readFileSync(file, 'utf8'));
+      const read = file => JSON.parse(require('node:fs').readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+      if (process.argv.length !== 4) throw Error('Expected two files');
       const result = compare(read(process.argv[2]), read(process.argv[3]));
       console.log(JSON.stringify(result, null, 2));
       process.exitCode = result.risks ? 1 : 0;
