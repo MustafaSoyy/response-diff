@@ -2,6 +2,10 @@
 
 Detect changes in the structure of two JSON responses before a client release. A numeric ID becoming a string can break a consumer even when the value looks identical.
 
+## Pipeline usage
+
+Run `node engine.js --fail-on-review old.json new.json` to exit 1 for review items as well as risks. An ID missing in some array elements blocks a strict CI run. Pure additions remain informational.
+
 ## Reproduce a type change
 
 Run from the repository root with Node.js 22+ and a Bash shell. No package installation is required.
