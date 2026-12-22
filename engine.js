@@ -6,6 +6,8 @@ function profile(value) {
   function visit(item, path, depth) {
     if (depth > 100) throw new Error('Maximum depth is 100');
     const kind = item === null ? 'null' : Array.isArray(item) ? 'array' : typeof item;
+    if (!['null','array','object','string','number','boolean'].includes(kind) || (kind === 'number' && !Number.isFinite(item)))
+      throw new TypeError('Expected a JSON-compatible value');
     if (!paths.has(path)) paths.set(path, { types: new Set(), seen: 0, objects: 0 });
     const entry = paths.get(path);
     entry.types.add(kind);
@@ -13,6 +15,8 @@ function profile(value) {
     if (kind === 'array') {
       for (const child of item) visit(child, path + '/*', depth + 1);
     } else if (kind === 'object') {
+      if (Object.getPrototypeOf(item) !== Object.prototype && Object.getPrototypeOf(item) !== null)
+        throw new TypeError('Expected a JSON object');
       entry.objects++;
       for (const [key, child] of Object.entries(item)) {
         const token = key.replaceAll('~', '~0').replaceAll('/', '~1').replaceAll('*', '~2');
