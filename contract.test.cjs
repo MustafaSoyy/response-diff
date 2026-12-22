@@ -48,3 +48,9 @@ test('strict CI flags partial fields but permits additions', () => {
     assert.equal(run('--fail-on-review').status,0)
   } finally { fs.rmSync(dir,{recursive:true,force:true}) }
 })
+
+test('direct comparison rejects non-JSON values', () => {
+  for (const value of [undefined, NaN, Infinity, 1n, new Date(), [undefined], {id:()=>1}])
+    assert.throws(() => compare({},value), /Expected a JSON/)
+  assert.deepEqual(compare({ok:true, n:null}, {ok:false,n:null}).changes, [])
+})
