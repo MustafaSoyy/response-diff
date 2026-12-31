@@ -62,3 +62,11 @@ test('strict review detects a drop in coverage for an already optional field', (
     [['review', '/*/id']]);
   assert.deepEqual(compare(after, before).changes, []);
 });
+
+test('coverage counts only object parents, including in mixed arrays', () => {
+  const result = compare([{id:1}, null], [null, {id:2}, {}, {}])
+  const finding = result.changes.find(change => change.path === '/*/id')
+  assert.deepEqual(finding.coverage, {
+    before: {present:1, total:1}, after: {present:1, total:3}
+  })
+})

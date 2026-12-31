@@ -6,6 +6,10 @@ Detect changes in the structure of two JSON responses before a client release. A
 
 Run `node engine.js --fail-on-review old.json new.json` to exit 1 for review items as well as risks. An ID missing in some array elements blocks a strict CI run. Pure additions remain informational.
 
+## Inspect optional fields
+
+Comparing `[{"id":1},{"id":2},{}]` with `[{"id":3},{},{}]` reports a drop from two of three objects to one of three at `/*/id`. Read `coverage.before` and `coverage.after` for the exact counts. Only object parents contribute to the denominator. Use `--fail-on-review` to flag this in CI.
+
 ## Reproduce a type change
 
 Run from the repository root with Node.js 22+ and a Bash shell. No package installation is required.

@@ -48,7 +48,14 @@ function compare(before, after) {
         const oldParents = left.get(parent).objects;
         const newParents = right.get(parent).objects;
         if (next.seen * oldParents < old.seen * newParents) {
-          emit('review', 'Missing in some objects');
+          changes.push({
+            risk: 'review', path, reason: 'Missing in some objects',
+            before: labels(old), after: labels(next),
+            coverage: {
+              before: {present: old.seen, total: oldParents},
+              after: {present: next.seen, total: newParents}
+            }
+          });
         }
       }
     }
