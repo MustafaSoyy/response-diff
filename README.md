@@ -2,6 +2,10 @@
 
 Detect changes in the structure of two JSON responses before a client release. A numeric ID becoming a string can break a consumer even when the value looks identical.
 
+**[Open the interactive demo](https://mustafasoyy.github.io/lab/#json)** · [Automated checks](https://github.com/MustafaSoyy/response-diff/actions/workflows/test.yml)
+
+Change the sample ID from a string to a number in both new records. Run the comparison again and inspect the remaining field coverage warning. The demo runs in your browser and can export the findings as JSON.
+
 ## Pipeline usage
 
 Run `node engine.js --fail-on-review old.json new.json` to exit 1 for review items as well as risks. An ID missing in some array elements blocks a strict CI run. Pure additions remain informational.
