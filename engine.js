@@ -44,8 +44,12 @@ function compare(before, after) {
       else emit('added', 'New field');
     } else {
       if (labels(old) !== labels(next)) emit('risk', 'Observed types changed');
-      if (path && !path.endsWith('/*') && old.seen === left.get(parent).objects && next.seen < right.get(parent).objects) {
-        emit('review', 'Missing in some objects');
+      if (path && !path.endsWith('/*')) {
+        const oldParents = left.get(parent).objects;
+        const newParents = right.get(parent).objects;
+        if (next.seen * oldParents < old.seen * newParents) {
+          emit('review', 'Missing in some objects');
+        }
       }
     }
   }

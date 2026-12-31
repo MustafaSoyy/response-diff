@@ -54,3 +54,11 @@ test('direct comparison rejects non-JSON values', () => {
     assert.throws(() => compare({},value), /Expected a JSON/)
   assert.deepEqual(compare({ok:true, n:null}, {ok:false,n:null}).changes, [])
 })
+
+test('strict review detects a drop in coverage for an already optional field', () => {
+  const before = [{id:1}, {id:2}, {}];
+  const after = [{id:1}, {}, {}];
+  assert.deepEqual(compare(before, after).changes.map(({risk, path}) => [risk, path]),
+    [['review', '/*/id']]);
+  assert.deepEqual(compare(after, before).changes, []);
+});
