@@ -1,8 +1,7 @@
 'use strict';
 // A path is a union of observed types. Keep the number of parent objects
 // separately so a field lost from only some array items is visible too.
-function profile(value) {
-  const paths = new Map();
+function profile(value, paths = new Map(), root = '', level = 0) {
   function visit(item, path, depth) {
     if (depth > 100) throw new Error('Maximum depth is 100');
     const kind = item === null ? 'null' : Array.isArray(item) ? 'array' : typeof item;
@@ -24,12 +23,15 @@ function profile(value) {
       }
     }
   }
-  visit(value, '', 0);
+  visit(value, root, level);
   return paths;
 }
 
 function compare(before, after) {
-  const left = profile(before), right = profile(after);
+  return compareProfiles(profile(before), profile(after));
+}
+
+function compareProfiles(left, right) {
   const changes = [];
   const labels = entry => entry ? [...entry.types].sort().join(' | ') : '—';
   for (const path of new Set([...left.keys(), ...right.keys()])) {
@@ -63,21 +65,69 @@ function compare(before, after) {
   return {paths: left.size, compared: right.size, risks: changes.filter(c => c.risk === 'risk').length, changes};
 }
 
-if (typeof module !== 'undefined') {
-  module.exports = {compare};
-  if (require.main === module) {
-    try {
-      const read = file => JSON.parse(require('node:fs').readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-      const args = process.argv.slice(2);
-      const strict = args[0] === '--fail-on-review';
-      if (strict) args.shift();
-      if (args.length !== 2) throw Error('Expected two files');
-      const result = compare(read(args[0]), read(args[1]));
-      console.log(JSON.stringify(result, null, 2));
-      process.exitCode = (result.risks || (strict && result.changes.some(c => c.risk === 'review'))) ? 1 : 0;
-    } catch {
-      console.error('Provide two valid JSON files with depth <= 100: node engine.js [--fail-on-review] old.json new.json');
-      process.exitCode = 2;
+// Each nonblank line is one element of a virtual JSON array.
+async function profileLines(file) {
+  const stream = require('node:fs').createReadStream(file, {encoding:'utf8'});
+  const lines = require('node:readline').createInterface({input:stream, crlfDelay:Infinity});
+  const paths = profile([]);
+  try {
+    for await (const line of lines) {
+      if (line.trim()) profile(JSON.parse(line.replace(/^\uFEFF/, '')), paths, '/*', 1);
+    }
+  } finally {
+    lines.close();
+    stream.destroy();
+  }
+  return paths;
+}
+
+// A compact path contract, not a general JSON Schema interpreter.
+function checkContract(paths, contract) {
+  if (!contract || typeof contract !== 'object' || Array.isArray(contract))
+    throw TypeError('Expected a path map');
+  const errors = [];
+  for (const [path, expected] of Object.entries(contract)) {
+    if ((path && (!path.startsWith('/') || path.slice(1).split('/').some(
+      token => token !== '*' && (token.includes('*') || /~(?![012])/.test(token))))) ||
+        !['string','number','boolean','array','object','null'].includes(expected))
+      throw TypeError('Invalid path or type');
+    const entry = paths.get(path);
+    const parent = paths.get(path.slice(0,path.lastIndexOf('/')));
+    const missing = !entry || (path && !path.endsWith('/*') &&
+      parent && entry.seen < parent.seen);
+    if (missing || entry.types.size !== 1 || !entry.types.has(expected)) {
+      errors.push({path, expected, observed:entry ? [...entry.types].sort() : [],
+        reason:missing ? 'Required field missing' : 'Unexpected type'});
     }
   }
+  return errors;
+}
+
+async function run(args) {
+  const read = file => JSON.parse(require('node:fs').readFileSync(file,'utf8').replace(/^\uFEFF/,''));
+  let strict = false, lines = false, contract;
+  while (args[0]?.startsWith('--')) {
+    const flag = args.shift();
+    if (flag === '--fail-on-review') strict = true;
+    else if (flag === '--ndjson') lines = true;
+    else if (flag === '--schema') contract = read(args.shift());
+    else throw Error('Unknown option');
+  }
+  if (args.length !== 2) throw Error('Expected two files');
+  const load = file => lines ? profileLines(file) : profile(read(file));
+  const left = await load(args[0]);
+  const right = await load(args[1]);
+  const result = compareProfiles(left,right);
+  if (contract !== undefined) result.violations = checkContract(right,contract);
+  console.log(JSON.stringify(result,null,2));
+  process.exitCode = result.risks || result.violations?.length ||
+    (strict && result.changes.some(c => c.risk === 'review')) ? 1 : 0;
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {compare, profile, checkContract, profileLines, compareProfiles};
+  if (require.main === module) run(process.argv.slice(2)).catch(() => {
+    console.error('Expected valid input (depth <= 100). Usage: node engine.js [--ndjson] [--schema paths.json] [--fail-on-review] old.json new.json');
+    process.exitCode = 2;
+  });
 }

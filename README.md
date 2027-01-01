@@ -37,6 +37,19 @@ The example intentionally exits with **1**. The report flags one risk at `/id` b
 
 [The engine](engine.js) groups observations by path across array items. It tracks the number of parent objects so a field present in only some items can be flagged for review. Removing a whole object produces one parent finding.
 
-This is a comparison of samples. It cannot infer whether an API guarantees a field, detect changes to business rules or validate a formal schema. Both files are loaded in memory. Reports contain field paths and types, so review them before sharing.
+This is a comparison of samples. It cannot infer whether an API guarantees a field, detect changes to business rules or validate the full JSON Schema specification. Standard JSON mode loads one document at a time. Reports contain field paths and types, so review them before sharing.
 
 [Read the regression tests](contract.test.cjs)
+
+## Large samples and explicit contracts
+
+```sh
+printf '%s\n' '{"id":1}' '{"id":2}' > old.ndjson
+printf '%s\n' '{"id":3}' '{}' > new.ndjson
+echo '{"/*":"object","/*/id":"number"}' > fields.json
+node engine.js --ndjson --schema fields.json old.ndjson new.ndjson
+```
+
+The command exits 1 because the second new record lacks an ID. Each nonblank line is an array element. Streaming keeps path statistics and a line buffer in memory, so many distinct keys or a very long line still increase memory use. Use ordinary JSON mode for formatted multi-line documents.
+
+The optional contract checks the new sample. Each path must occur and match one type (object, array, string, number, boolean or null). A field is required on every observed parent. Specify parent paths too if they are required. Empty arrays have no observed child paths. Use an empty key for the root, * for array elements and ~0, ~1, ~2 for literal tilde, slash and star. Invalid input or a malformed contract exits 2.

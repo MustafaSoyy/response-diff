@@ -70,3 +70,33 @@ test('coverage counts only object parents, including in mixed arrays', () => {
     before: {present:1, total:1}, after: {present:1, total:3}
   })
 })
+
+test('path contract checks required fields, mixed types and literal stars',()=>{
+  const {profile,checkContract}=require('./engine.js')
+  const data=profile([{id:1,'*':true},{id:'2'}])
+  const errors=checkContract(data,{'/*/id':'number','/*/~2':'boolean','/*/x':'string'})
+  assert.deepEqual(errors.map(e=>e.reason),['Unexpected type','Required field missing','Required field missing'])
+  assert.deepEqual(checkContract(profile({'a/b':null}),{'/a~1b':'null'}),[])
+  assert.throws(()=>checkContract(data,{'bad':'number'}))
+  assert.throws(()=>checkContract(data,{'/id':'integer'}))
+})
+
+test('NDJSON profiles match arrays, reject invalid records and enforce CLI contract',async()=>{
+  const {profile,profileLines}=require('./engine.js')
+  const fs=require('node:fs'), path=require('node:path')
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'lines-'))
+  const data=path.join(dir,'sample'), schema=path.join(dir,'contract')
+  try {
+    fs.writeFileSync(data,'\uFEFF{"id":1}\r\n\n{}\n')
+    assert.deepEqual(await profileLines(data),profile([{id:1},{}]))
+    fs.writeFileSync(schema,'{"/*/id":"number"}')
+    const run=()=>require('node:child_process').spawnSync(process.execPath,
+      [require.resolve('./engine.js'),'--ndjson','--schema',schema,data,data])
+    assert.equal(run().status,1)
+    fs.writeFileSync(data,'{"id":3}\n')
+    assert.equal(run().status,0)
+    fs.appendFileSync(data,'bad json')
+    assert.equal(run().status,2)
+    await assert.rejects(profileLines(data))
+  } finally {fs.rmSync(dir,{recursive:true,force:true})}
+})
