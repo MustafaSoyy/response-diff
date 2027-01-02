@@ -56,3 +56,15 @@ The optional contract checks the new sample. Each path must occur and match one 
 
 ## TestPilot · timed contract check
 Run `node timing.cjs https://example.org/data.json baseline.json 1500` with your own public JSON endpoint and local baseline. One request measures elapsed milliseconds through body download, including connection overhead. No redirects. The limit is 1 MiB and 5 seconds. Exit 1 means a schema risk or exceeded budget. Exit 2 means the check could not complete. Reports include field names and types, so review before sharing.
+
+## TestPilot browser suite
+
+With Chrome and Python installed, run the following from this repository.
+
+```sh
+python -m pip install playwright==1.51.0
+git clone --depth 1 https://github.com/MustafaSoyy/mustafasoyy.github.io.git portfolio
+python testpilot.py portfolio
+```
+
+The runner serves the local checkout on loopback. Six checks cover JSON type changes, invalid input and duplicate CSV records at two viewport widths. Open report/index.html or report/report.pdf, or read report/results.json. A failed scenario captures the page as PNG and exits nonzero. Each CI run retains its report for 14 days. Use only trusted portfolio code and synthetic examples.

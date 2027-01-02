@@ -17,7 +17,7 @@ jobs:
       - run: node --test contract.test.cjs
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, browser]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -27,6 +27,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v1.1.0 >/dev/null 2>&1; then
-            gh release create v1.1.0 --target "$GITHUB_SHA" --title "Response Diff 1.1.0" --notes-file CHANGELOG.md engine.js timing.cjs
+          if ! gh release view v1.2.0 >/dev/null 2>&1; then
+            gh release create v1.2.0 --target "$GITHUB_SHA" --title "Response Diff 1.2.0" --notes-file CHANGELOG.md engine.js timing.cjs testpilot.py
           fi
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: MustafaSoyy/mustafasoyy.github.io
+          ref: 9b8bc463ed1b24ff39d30d0909a2e1a39313b7f9
+          path: portfolio
+          persist-credentials: false
+      - run: pip install playwright==1.51.0
+      - run: python testpilot.py portfolio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TestPilot-report
+          path: report/
+          retention-days: 14
