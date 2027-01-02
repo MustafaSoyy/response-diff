@@ -53,3 +53,6 @@ node engine.js --ndjson --schema fields.json old.ndjson new.ndjson
 The command exits 1 because the second new record lacks an ID. Each nonblank line is an array element. Streaming keeps path statistics and a line buffer in memory, so many distinct keys or a very long line still increase memory use. Use ordinary JSON mode for formatted multi-line documents.
 
 The optional contract checks the new sample. Each path must occur and match one type (object, array, string, number, boolean or null). A field is required on every observed parent. Specify parent paths too if they are required. Empty arrays have no observed child paths. Use an empty key for the root, * for array elements and ~0, ~1, ~2 for literal tilde, slash and star. Invalid input or a malformed contract exits 2.
+
+## TestPilot · timed contract check
+Run `node timing.cjs https://example.org/data.json baseline.json 1500` with your own public JSON endpoint and local baseline. One request measures elapsed milliseconds through body download, including connection overhead. No redirects. The limit is 1 MiB and 5 seconds. Exit 1 means a schema risk or exceeded budget. Exit 2 means the check could not complete. Reports include field names and types, so review before sharing.

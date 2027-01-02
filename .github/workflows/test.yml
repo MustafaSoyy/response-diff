@@ -15,3 +15,18 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node --test contract.test.cjs
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the reviewed version once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release create v1.1.0 --target "$GITHUB_SHA" --title "Response Diff 1.1.0" --notes-file CHANGELOG.md engine.js timing.cjs
+          fi

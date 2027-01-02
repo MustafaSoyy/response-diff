@@ -100,3 +100,15 @@ test('NDJSON profiles match arrays, reject invalid records and enforce CLI contr
     await assert.rejects(profileLines(data))
   } finally {fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('timed comparison checks schema and omits response values',async()=>{
+  const {check}=require('./timing.cjs')
+  const url='https://example.org/'
+  const fake=async()=>Response.json({id:'private-value'})
+  const r=await check(url,{id:2},5000,fake)
+  assert.equal(r.risks,1)
+  assert.ok(!JSON.stringify(r).includes('private-value'))
+  await assert.rejects(check(url,{},1,async()=>new Response('x',{status:503})))
+  await assert.rejects(check(url,{},1,async()=>new Response('x'.repeat(1048577))))
+  await assert.rejects(check('http://example.org',{},1,fake))
+})
